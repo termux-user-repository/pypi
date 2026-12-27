@@ -21,17 +21,29 @@ on:
   repository_dispatch:
     types: ["from_wheel"]
 
+permissions: {}
+
 jobs:
   generate-pypi-pages:
     if: github.repository == 'termux-user-repository/pypi'
     runs-on: ubuntu-latest
     concurrency: pypi_pages_generation
     steps:
+      - name: Generate GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.TUR_RELEASE_BOT_APP_ID || '6414113' }}
+          private-key: ${{ secrets.TUR_RELEASE_BOT_PRIVATE_KEY }}
+          owner: termux-user-repository
+          repositories: pypi
+          permission-contents: write
+
       - name: Clone repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
-          token: ${{ secrets.GH_TOKEN }}
+          token: ${{ steps.app-token.outputs.token }}
 
       - name: Update manifest from dispatch payload
         if: github.event_name == 'repository_dispatch'
@@ -43,11 +55,9 @@ jobs:
           python generate-pages.py
 
       - name: Push changes
-        env:
-          GITHUB_TOKEN: ${{ secrets.GH_TOKEN }}
         run: |
-          git config --global user.name "TUR Github Actions"
-          git config --global user.email "abc@example.com"
+          git config --global user.name "tur-ci-release-bot[bot]"
+          git config --global user.email "374144759+tur-ci-release-bot[bot]@users.noreply.github.com"
           git add ./docs ./data/manifest.jsonl
           if git diff --cached --quiet; then
             echo "No changes to commit"
